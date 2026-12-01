@@ -165,11 +165,10 @@ const groupedActiveFeed = useMemo(() => {
     if (!selected) return [];
 
     return listings.filter(
-      (l) =>
-        l.material_id === selected.material_id &&
-        (l.variant || '') === (selected.variant || '')
+      (l) => l.material_id === selected.material_id
     );
   }, [listings, selected]);
+
   const selectedPanelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -184,7 +183,7 @@ const groupedActiveFeed = useMemo(() => {
       });
     }
   }, [selectedKey]);
-  
+
   useEffect(() => {
     if (!selectedListingId) return;
 
