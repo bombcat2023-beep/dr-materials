@@ -378,8 +378,9 @@ export default function DRMarketPage() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             {user ? (
+
               <>
-                 <button
+                <button
                   type="button"
                   onClick={() => {
                     setEditMatTarget(null);
@@ -404,6 +405,15 @@ export default function DRMarketPage() {
                   <Plus className="w-4 h-4" />
                   Post Buy Order
                 </button>
+
+                <button
+                  type="button"
+                  onClick={async () => { await supabase.auth.signOut(); setUser(null); if (activeTab === 'mine') setActiveTab('materials'); }}
+                  className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-sm cursor-pointer transition"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Sign Out
+                </button>
               </>
             ) : (
               <>
@@ -427,6 +437,7 @@ export default function DRMarketPage() {
             )}
           </div>
         </div>
+
 
         <div className="max-w-6xl mx-auto px-4 flex gap-6 border-t border-slate-800/60 overflow-x-auto">
           <button type="button" onClick={() => setActiveTab('materials')} className={`py-3 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition ${activeTab === 'materials' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
