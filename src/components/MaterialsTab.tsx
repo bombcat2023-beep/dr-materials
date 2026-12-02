@@ -10,6 +10,7 @@ import {
   Trash2,
   Pencil,
   ExternalLink,
+  Download,
 } from 'lucide-react';
 import { MaterialStat, MaterialListing, fmtNum, fmtUsd } from '@/types/market';
 import { getElanthipediaUrl } from '@/lib/elanthipedia';
@@ -153,6 +154,96 @@ const groupedActiveFeed = useMemo(() => {
     };
   }).filter((group) => group.listings.length > 0);
 }, [activeFeed, stats, nameMap]);
+
+  const handleExportActiveListings = () => {
+    const activeListings = listings.filter(
+      (listing) => listing.status === 'active'
+    );
+
+    if (activeListings.length === 0) {
+      window.alert('There are no active listings to export.');
+      return;
+    }
+    const escapeCsvValue = (value: unknown) => {
+      const text = value == null ? '' : String(value);
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      'Material',
+      'Category',
+      'Variant',
+      'Quantity',
+      'Quality',
+      'Kronars Per Volume',
+      'Kronars Total',
+      'USD Per Volume',
+      'USD Total',
+      'Seller',
+      'Discord',
+      'Notes',
+      'Date Listed',
+    ];
+
+    const rows = activeListings.map((listing) => {
+      const material = stats.find(
+        (stat) => stat.material_id === listing.material_id
+      );
+
+      return [
+        nameMap.get(listing.material_id) || 'Unknown Material',
+        material?.subcategory || '',
+        listing.variant || '',
+        listing.quantity,
+        listing.quality ?? '',
+        listing.listed_kronars,
+        listing.listed_kronars != null
+          ? listing.listed_kronars * listing.quantity
+          : null,
+        listing.listed_usd,
+        listing.listed_usd != null
+          ? listing.listed_usd * listing.quantity
+          : null,
+        listing.seller_contact,
+        listing.discord_handle,
+        listing.notes,
+        listing.created_at,
+      ];
+    });
+
+
+    const csvContent = [
+      headers,
+      ...rows,
+    ]
+      .map((row) => row.map(escapeCsvValue).join(','))
+      .join('\r\n');
+
+    const blob = new Blob(
+      ['\uFEFF' + csvContent],
+      { type: 'text/csv;charset=utf-8;' }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    const now = new Date();
+    const dateStamp = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    link.href = url;
+    link.download = `dragonrealms-active-listings-${dateStamp}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+  };
+
   const selected = useMemo(
     () =>
       stats.find(
@@ -270,22 +361,35 @@ return (
 
           {/* Live Active Listings Feed */}
           <section className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-            <div className="flex items-center justify-between mb-3">
+
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <h2 className="text-sm font-bold uppercase tracking-wider text-amber-400">
                 Active Player Listings ({activeFeed.length})
               </h2>
 
-              {userId && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onListMaterial(selected?.material_id)}
-                  className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                  onClick={handleExportActiveListings}
+                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Post Material for Sale
+                  <Download className="w-3.5 h-3.5" />
+                  Download Active Listings CSV
                 </button>
-              )}
+
+                {userId && (
+                  <button
+                    type="button"
+                    onClick={() => onListMaterial(selected?.material_id)}
+                    className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Post Material for Sale
+                  </button>
+                )}
+              </div>
             </div>
+
 
             {activeFeed.length === 0 ? (
               <p className="text-sm text-slate-400">
