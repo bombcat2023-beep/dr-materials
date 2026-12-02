@@ -30,10 +30,31 @@ export type MaterialListing = {
   created_at: string;
 };
 
+export type MaterialBuyOrder = {
+  id: string;
+  buyer_id: string;
+  material_id: number;
+  variant: string | null;
+  quantity: number;
+  min_quality: number | null;
+  max_kronars: number | null;
+  max_usd: number | null;
+  buyer_contact: string;
+  discord_handle: string | null;
+  buyer_discord_id: string | null;
+  notes: string | null;
+  status: 'active' | 'fulfilled' | 'cancelled';
+  created_at: string;
+  fulfilled_at: string | null;
+};
+
 export type MaterialSale = {
   id: string;
   listing_id: string | null;
-  seller_id: string;
+  buy_order_id: string | null;
+  buyer_id: string | null;
+  buyer_handle: string | null;
+  seller_id: string | null;
   seller_handle: string;
   material_id: number;
   material_name: string;

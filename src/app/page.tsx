@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@/lib/supabase';
 import { Plus, LogIn, LogOut, Package, Users, Mail, TrendingUp, Coins, LayoutList } from 'lucide-react';
-import { MaterialStat, MaterialListing, MaterialSale, CharacterListing, PlatListing } from '@/types/market';
+import { MaterialStat, MaterialListing, MaterialBuyOrder, MaterialSale, CharacterListing, PlatListing } from '@/types/market';
 import { MaterialsTab } from '@/components/MaterialsTab';
 import { PriceIndexTab } from '@/components/PriceIndexTab';
 import { SalesHistoryTab } from '@/components/SalesHistoryTab';
@@ -11,7 +11,7 @@ import { CharactersTab } from '@/components/CharactersTab';
 import { PlatsTab } from '@/components/PlatsTab';
 import { MyListingsTab } from '@/components/MyListingsTab';
 import { MessagesTab } from '@/components/MessagesTab';
-import { ListMaterialModal, MarkSoldModal, EmailAuthModal } from '@/components/MarketModals';
+import { ListMaterialModal, ListBuyOrderModal, MarkSoldModal, MarkPurchasedModal, EmailAuthModal } from '@/components/MarketModals';
 import { ListCharacterModal, MarkCharacterSoldModal } from '@/components/CharacterModals';
 import { ListPlatModal, MarkPlatSoldModal } from '@/components/PlatModals';
 
@@ -86,14 +86,46 @@ export default function DRMarketPage() {
     setActiveTab('messages');
   };
 
+  const handleDeleteMaterial = async (
+    item: MaterialListing | MaterialBuyOrder
+  ) => {
+    const isBuyOrder = 'buyer_id' in item;
+
+    const confirmMessage = isBuyOrder
+      ? 'Delete this buy order?'
+      : 'Delete this material listing?';
+
+    if (!window.confirm(confirmMessage)) return;
+
+    const table = isBuyOrder
+      ? 'material_buy_orders'
+      : 'material_listings';
+
+    const { error } = await supabase
+      .from(table)
+      .delete()
+      .eq('id', item.id);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    await loadAll();
+  };
+
   const [stats, setStats] = useState<MaterialStat[]>([]);
   const [listings, setListings] = useState<MaterialListing[]>([]);
+  const [buyOrders, setBuyOrders] = useState<MaterialBuyOrder[]>([]);
   const [salesHistory, setSalesHistory] = useState<MaterialSale[]>([]);
   const [characters, setCharacters] = useState<CharacterListing[]>([]);
   const [plats, setPlats] = useState<PlatListing[]>([]);
 
   const [showListMat, setShowListMat] = useState(false);
+  const [showListBuyOrder, setShowListBuyOrder] = useState(false);
   const [showListChar, setShowListChar] = useState(false);
+
+  const [editBuyOrderTarget, setEditBuyOrderTarget] = useState<MaterialBuyOrder | null>(null);
   const [showListPlat, setShowListPlat] = useState(false);
   const [showEmailAuth, setShowEmailAuth] = useState(false);
 
@@ -103,27 +135,31 @@ export default function DRMarketPage() {
 
   const [quickMatId, setQuickMatId] = useState<number | ''>('');
   const [soldTarget, setSoldTarget] = useState<MaterialListing | null>(null);
+  const [purchasedTarget, setPurchasedTarget] = useState<MaterialBuyOrder | null>(null);
   const [soldCharTarget, setSoldCharTarget] = useState<CharacterListing | null>(null);
   const [soldPlatTarget, setSoldPlatTarget] = useState<PlatListing | null>(null);
   const [mounted, setMounted] = useState(false);
 
   const loadAll = async () => {
-    const [
-      { data: s },
-      { data: l },
-      { data: h },
-      { data: c },
-      { data: p },
-    ] = await Promise.all([
-      supabase.from('material_price_stats').select('*').order('name'),
-      supabase.from('material_listings').select('*').order('created_at', { ascending: false }),
-      supabase.from('material_sales').select('*').order('sold_at', { ascending: false }),
-      supabase.from('character_listings').select('*').order('created_at', { ascending: false }),
-      supabase.from('plat_listings').select('*').order('created_at', { ascending: false }),
-    ]);
+  const [
+  { data: s },
+  { data: l },
+  { data: b },
+  { data: h },
+  { data: c },
+  { data: p },
+  ] = await Promise.all([
+  supabase.from('material_price_stats').select('*').order('name'),
+  supabase.from('material_listings').select('*').order('created_at', { ascending: false }),
+  supabase.from('material_buy_orders').select('*').order('created_at', { ascending: false }),
+  supabase.from('material_sales').select('*').order('sold_at', { ascending: false }),
+  supabase.from('character_listings').select('*').order('created_at', { ascending: false }),
+  supabase.from('plat_listings').select('*').order('created_at', { ascending: false }),
+]);
 
     if (s) setStats(s);
     if (l) setListings(l);
+	if (b) setBuyOrders(b);
     if (h) setSalesHistory(h);
     if (c) setCharacters(c);
     if (p) setPlats(p);
@@ -263,6 +299,65 @@ export default function DRMarketPage() {
   const discordIdentity = user?.identities?.find((i: any) => i.provider === 'discord');
   const sellerDiscordId = discordIdentity?.id || user?.user_metadata?.provider_id || null;
 
+  const handleCreateBuyOrder = async (payload: {
+    material_id: number;
+    variant: string | null;
+    quantity: number;
+    min_quality: number | null;
+    max_kronars: number | null;
+    max_usd: number | null;
+    buyer_contact: string;
+    discord_handle: string | null;
+    notes: string | null;
+  }) => {
+    if (!user) return;
+
+    const orderData = {
+      material_id: payload.material_id,
+      variant: payload.variant,
+      quantity: payload.quantity,
+      min_quality: payload.min_quality,
+      max_kronars: payload.max_kronars,
+      max_usd: payload.max_usd,
+      buyer_contact: payload.buyer_contact,
+      discord_handle: payload.discord_handle,
+      notes: payload.notes,
+    };
+
+    let error;
+
+    if (editBuyOrderTarget) {
+      const result = await supabase
+        .from('material_buy_orders')
+        .update(orderData)
+        .eq('id', editBuyOrderTarget.id)
+        .eq('buyer_id', user.id);
+
+      error = result.error;
+    } else {
+      const result = await supabase
+        .from('material_buy_orders')
+        .insert({
+          ...orderData,
+          buyer_id: user.id,
+          buyer_discord_id: sellerDiscordId,
+        });
+
+      error = result.error;
+    }
+
+    if (error) {
+      console.error('Buy order save failed:', error);
+      alert('Could not save your buy order. Please try again.');
+      return;
+    }
+
+    setShowListBuyOrder(false);
+    setEditBuyOrderTarget(null);
+    await loadAll();
+  };
+
+
   const myActiveCount = user
     ? listings.filter((l) => l.seller_id === user.id && l.status === 'active').length +
       characters.filter((c) => c.seller_id === user.id && c.status === 'active').length +
@@ -284,21 +379,30 @@ export default function DRMarketPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             {user ? (
               <>
-                <button
+                 <button
                   type="button"
-                  onClick={() => { setEditMatTarget(null); setQuickMatId(''); setShowListMat(true); }}
+                  onClick={() => {
+                    setEditMatTarget(null);
+                    setQuickMatId('');
+                    setShowListMat(true);
+                  }}
                   className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-2 rounded-lg text-sm cursor-pointer transition"
                 >
                   <Plus className="w-4 h-4" />
                   List Material
                 </button>
+
                 <button
                   type="button"
-                  onClick={async () => { await supabase.auth.signOut(); setUser(null); if (activeTab === 'mine') setActiveTab('materials'); }}
-                  className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-sm cursor-pointer transition"
+                  onClick={() => {
+                    setEditBuyOrderTarget(null);
+                    setQuickMatId('');
+                    setShowListBuyOrder(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3.5 py-2 rounded-lg text-sm cursor-pointer transition"
                 >
-                  <LogOut className="w-4 h-4" />
-                  Sign Out
+                  <Plus className="w-4 h-4" />
+                  Post Buy Order
                 </button>
               </>
             ) : (
@@ -360,27 +464,6 @@ export default function DRMarketPage() {
             </button>
           )}
 
-          {user && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('messages')}
-              className={`py-3 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition ${
-                activeTab === 'messages'
-                  ? 'border-amber-400 text-amber-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Mail className="w-4 h-4" />
-              Messages
-              {hasNewMessageNotification && activeTab !== 'messages' && (
-                <span
-                  title="Unread messages"
-                  aria-label="Unread messages"
-                  className="w-2 h-2 rounded-full bg-amber-400 shrink-0"
-                />
-              )}
-            </button>
-          )}
 	</div>
 	</header>
 
@@ -393,17 +476,20 @@ export default function DRMarketPage() {
           <MaterialsTab
             stats={stats}
             listings={listings}
+            buyOrders={buyOrders}
+            salesHistory={salesHistory}
             userId={user?.id}
             onListMaterial={(id) => { setEditMatTarget(null); setQuickMatId(id ?? ''); setShowListMat(true); }}
             onMarkSold={(listing) => setSoldTarget(listing)}
             onEdit={(listing) => { setEditMatTarget(listing); setShowListMat(true); }}
-            onDelete={async (listing) => {
-              if (!window.confirm('Delete this material listing?')) return;
-              const { error } = await supabase.from('material_listings').delete().eq('id', listing.id);
-              if (error) return alert(error.message);
-              await loadAll();
+            onEditBuyOrder={(order) => {
+              setEditBuyOrderTarget(order);
+              setShowListBuyOrder(true);
             }}
-           onMessageSeller={handleMessageSeller}
+            onMarkPurchased={(order) => setPurchasedTarget(order)}
+            onDelete={handleDeleteMaterial}
+            onDeleteBuyOrder={handleDeleteMaterial}
+            onMessageSeller={handleMessageSeller}
           />
         )}
 
@@ -515,22 +601,64 @@ export default function DRMarketPage() {
         }}
       />
 
+      <ListBuyOrderModal
+        open={showListBuyOrder}
+        isDiscordUser={!!sellerDiscordId}
+        stats={stats}
+        initialMatId={quickMatId}
+        defaultContact={defaultContact}
+        editing={editBuyOrderTarget}
+        onClose={() => {
+          setShowListBuyOrder(false);
+          setEditBuyOrderTarget(null);
+        }}
+        onSubmit={handleCreateBuyOrder}
+      />
+
       <MarkSoldModal
         listing={soldTarget}
         onClose={() => setSoldTarget(null)}
         onConfirm={async (quantitySold, soldKronars, soldUsd) => {
           if (!soldTarget) return;
+
           const { error } = await supabase.rpc('record_material_sale', {
             p_listing_id: soldTarget.id,
             p_quantity_sold: quantitySold,
             p_sold_kronars: soldKronars,
             p_sold_usd: soldUsd,
           });
+
           if (error) {
             alert(error.message);
             return;
           }
+
           setSoldTarget(null);
+          await loadAll();
+        }}
+      />
+
+      <MarkPurchasedModal
+        order={purchasedTarget}
+        onClose={() => setPurchasedTarget(null)}
+        onConfirm={async (sellerHandle, quality, totalKronars, totalUsd) => {
+          if (!purchasedTarget) return;
+
+          const { error } = await supabase.rpc('record_buy_order_purchase', {
+            p_buy_order_id: purchasedTarget.id,
+            p_seller_handle: sellerHandle,
+            p_quality: quality,
+            p_quantity_purchased: purchasedTarget.quantity,
+            p_total_kronars: totalKronars,
+            p_total_usd: totalUsd,
+          });
+
+          if (error) {
+            alert(error.message);
+            return;
+          }
+
+          setPurchasedTarget(null);
           await loadAll();
         }}
       />
