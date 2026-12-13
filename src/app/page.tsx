@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@/lib/supabase';
-import { Plus, LogIn, LogOut, Package, Users, Mail, TrendingUp, Coins, LayoutList } from 'lucide-react';
-import { MaterialStat, MaterialListing, MaterialBuyOrder, MaterialSale, CharacterListing, PlatListing } from '@/types/market';
+import { Plus, LogIn, LogOut, Package, Users, Mail, TrendingUp, Coins, LayoutList, Search, Wrench, Heart } from 'lucide-react';
+import { MaterialStat, MaterialListing, MaterialBuyOrder, MaterialSale, CharacterListing, PlatListing, LookingForListing, ServiceListing } from '@/types/market';
 import { MaterialsTab } from '@/components/MaterialsTab';
 import { PriceIndexTab } from '@/components/PriceIndexTab';
 import { SalesHistoryTab } from '@/components/SalesHistoryTab';
@@ -14,12 +14,16 @@ import { MessagesTab } from '@/components/MessagesTab';
 import { ListMaterialModal, ListBuyOrderModal, MarkSoldModal, MarkPurchasedModal, EmailAuthModal } from '@/components/MarketModals';
 import { ListCharacterModal, MarkCharacterSoldModal } from '@/components/CharacterModals';
 import { ListPlatModal, MarkPlatSoldModal } from '@/components/PlatModals';
+import { LookingForTab } from '@/components/LookingForTab';
+import { ListLookingForModal } from '@/components/LookingForModals';
+import { ServicesTab } from '@/components/ServicesTab';
+import { ListServiceModal } from '@/components/ServiceModals';
 
 export default function DRMarketPage() {
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<any>(null);
   const [hasNewMessageNotification, setHasNewMessageNotification] = useState(false);
-  const [activeTab, setActiveTab] = useState<'materials' | 'sales' | 'prices' | 'characters' | 'plats' | 'mine' | 'messages'>('materials');
+  const [activeTab, setActiveTab] = useState<'materials' | 'sales' | 'prices' | 'characters' | 'plats' | 'lookingfor' | 'services' | 'mine' | 'messages'>('materials');
   const [openConversationId, setOpenConversationId] = useState<string | null>(null);
   const handleMessageSeller = async (listing: MaterialListing) => {
     if (!user) return;
@@ -120,7 +124,12 @@ export default function DRMarketPage() {
   const [salesHistory, setSalesHistory] = useState<MaterialSale[]>([]);
   const [characters, setCharacters] = useState<CharacterListing[]>([]);
   const [plats, setPlats] = useState<PlatListing[]>([]);
-
+  const [lookingFor, setLookingFor] = useState<LookingForListing[]>([]);
+  const [services, setServices] = useState<ServiceListing[]>([]);
+  const [showListLF, setShowListLF] = useState(false);
+  const [editLFTarget, setEditLFTarget] = useState<LookingForListing | null>(null);
+  const [showListService, setShowListService] = useState(false);
+  const [editServiceTarget, setEditServiceTarget] = useState<ServiceListing | null>(null);
   const [showListMat, setShowListMat] = useState(false);
   const [showListBuyOrder, setShowListBuyOrder] = useState(false);
   const [showListChar, setShowListChar] = useState(false);
@@ -148,6 +157,8 @@ export default function DRMarketPage() {
   { data: h },
   { data: c },
   { data: p },
+  { data: lf },
+  { data: sv },
   ] = await Promise.all([
   supabase.from('material_price_stats').select('*').order('name'),
   supabase.from('material_listings').select('*').order('created_at', { ascending: false }),
@@ -155,6 +166,8 @@ export default function DRMarketPage() {
   supabase.from('material_sales').select('*').order('sold_at', { ascending: false }),
   supabase.from('character_listings').select('*').order('created_at', { ascending: false }),
   supabase.from('plat_listings').select('*').order('created_at', { ascending: false }),
+  supabase.from('looking_for_listings').select('*').order('created_at', { ascending: false }),
+  supabase.from('service_listings').select('*').order('created_at', { ascending: false }),
 ]);
 
     if (s) setStats(s);
@@ -163,6 +176,8 @@ export default function DRMarketPage() {
     if (h) setSalesHistory(h);
     if (c) setCharacters(c);
     if (p) setPlats(p);
+    if (lf) setLookingFor(lf);
+    if (sv) setServices(sv);
   };
 
   // Initialize page and listen for authentication changes
@@ -358,22 +373,64 @@ export default function DRMarketPage() {
   };
 
 
+  const markLookingForFulfilled = async (item: LookingForListing) => {
+    if (!window.confirm('Mark this request as fulfilled?')) return;
+    const { error } = await supabase
+      .from('looking_for_listings')
+      .update({ status: 'fulfilled', fulfilled_at: new Date().toISOString() })
+      .eq('id', item.id);
+    if (error) return alert(error.message);
+    await loadAll();
+  };
+
+  const deleteLookingFor = async (item: LookingForListing) => {
+    if (!window.confirm('Delete this Looking For post?')) return;
+    const { error } = await supabase.from('looking_for_listings').delete().eq('id', item.id);
+    if (error) return alert(error.message);
+    await loadAll();
+  };
+
+  const toggleServiceStatus = async (s: ServiceListing) => {
+    const { error } = await supabase
+      .from('service_listings')
+      .update({ status: s.status === 'active' ? 'inactive' : 'active' })
+      .eq('id', s.id);
+    if (error) return alert(error.message);
+    await loadAll();
+  };
+
+  const deleteService = async (s: ServiceListing) => {
+    if (!window.confirm('Delete this service listing?')) return;
+    const { error } = await supabase.from('service_listings').delete().eq('id', s.id);
+    if (error) return alert(error.message);
+    await loadAll();
+  };
+
   const myActiveCount = user
     ? listings.filter((l) => l.seller_id === user.id && l.status === 'active').length +
       characters.filter((c) => c.seller_id === user.id && c.status === 'active').length +
-      plats.filter((p) => p.seller_id === user.id && p.status === 'active').length
+      plats.filter((p) => p.seller_id === user.id && p.status === 'active').length +
+      buyOrders.filter((o) => o.buyer_id === user.id && o.status === 'active').length +
+      lookingFor.filter((x) => x.user_id === user.id && x.status === 'active').length +
+      services.filter((x) => x.user_id === user.id && x.status === 'active').length
     : 0;
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-4">
             <h1 className="text-xl font-bold tracking-tight text-amber-400">
-              DragonRealms Trade &amp; Price Index
+              Dragonrealms Market Hub
             </h1>
-            <p className="text-xs text-slate-400">
-              Live PK &amp; USD running averages across {stats.length} materials
-            </p>
+            <a
+              href="https://www.paypal.com/donate/?business=ZW2EUASWVQR2A&no_recurring=0&item_name=Creation+and+maintenance+of+a+sales+and+crafting+space+for+Dragonrealms+-+via+the+free+app%3A+https%3A%2F%2Fdr-materials.vercel.app+&currency_code=USD"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3.5 py-2 rounded-lg text-sm transition"
+            >
+              <Heart className="w-4 h-4" />
+              Donate
+            </a>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -439,7 +496,7 @@ export default function DRMarketPage() {
         </div>
 
 
-        <div className="max-w-6xl mx-auto px-4 flex gap-6 border-t border-slate-800/60 overflow-x-auto">
+        <div className="w-[96%] mx-auto px-2 flex flex-wrap justify-center gap-x-4 border-t border-slate-800/60 [&>button]:text-xs [&>button]:gap-1.5">
           <button type="button" onClick={() => setActiveTab('materials')} className={`py-3 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition ${activeTab === 'materials' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
             <Package className="w-4 h-4" />
             Marketplace ({stats.length})
@@ -459,6 +516,14 @@ export default function DRMarketPage() {
           <button type="button" onClick={() => setActiveTab('plats')} className={`py-3 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition ${activeTab === 'plats' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
             <Coins className="w-4 h-4" />
             Plats for Sale ({plats.filter((p) => p.status === 'active').length})
+          </button>
+          <button type="button" onClick={() => setActiveTab('lookingfor')} className={`py-3 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition ${activeTab === 'lookingfor' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
+            <Search className="w-4 h-4" />
+            Looking For ({lookingFor.filter((x) => x.status === 'active').length})
+          </button>
+          <button type="button" onClick={() => setActiveTab('services')} className={`py-3 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition ${activeTab === 'services' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
+            <Wrench className="w-4 h-4" />
+            Service Providers ({services.filter((x) => x.status === 'active').length})
           </button>
           {user && (
             <button
@@ -540,6 +605,28 @@ export default function DRMarketPage() {
           />
         )}
 
+        {activeTab === 'lookingfor' && (
+          <LookingForTab
+            items={lookingFor}
+            userId={user?.id}
+            onPost={() => { setEditLFTarget(null); setShowListLF(true); }}
+            onEdit={(item) => { setEditLFTarget(item); setShowListLF(true); }}
+            onMarkFulfilled={markLookingForFulfilled}
+            onDelete={deleteLookingFor}
+          />
+        )}
+
+        {activeTab === 'services' && (
+          <ServicesTab
+            services={services}
+            userId={user?.id}
+            onPost={() => { setEditServiceTarget(null); setShowListService(true); }}
+            onEdit={(s) => { setEditServiceTarget(s); setShowListService(true); }}
+            onToggleStatus={toggleServiceStatus}
+            onDelete={deleteService}
+          />
+        )}
+
         {activeTab === 'messages' && user && (
           <MessagesTab
             userId={user.id}
@@ -555,6 +642,21 @@ export default function DRMarketPage() {
             listings={listings}
             characters={characters}
             plats={plats}
+            buyOrders={buyOrders}
+            onPostBuyOrder={() => { setEditBuyOrderTarget(null); setQuickMatId(''); setShowListBuyOrder(true); }}
+            onEditBuyOrder={(order) => { setEditBuyOrderTarget(order); setShowListBuyOrder(true); }}
+            onMarkBuyOrderPurchased={(order) => setPurchasedTarget(order)}
+            onDeleteBuyOrder={handleDeleteMaterial}
+            lookingFor={lookingFor}
+            services={services}
+            onPostLookingFor={() => { setEditLFTarget(null); setShowListLF(true); }}
+            onEditLookingFor={(item) => { setEditLFTarget(item); setShowListLF(true); }}
+            onMarkLookingForFulfilled={markLookingForFulfilled}
+            onDeleteLookingFor={deleteLookingFor}
+            onPostService={() => { setEditServiceTarget(null); setShowListService(true); }}
+            onEditService={(s) => { setEditServiceTarget(s); setShowListService(true); }}
+            onToggleService={toggleServiceStatus}
+            onDeleteService={deleteService}
             onListMaterial={() => { setEditMatTarget(null); setQuickMatId(''); setShowListMat(true); }}
             onEditMaterial={(listing) => { setEditMatTarget(listing); setShowListMat(true); }}
             onMarkMaterialSold={(listing) => setSoldTarget(listing)}
@@ -718,6 +820,38 @@ export default function DRMarketPage() {
           if (error) return alert(error.message);
           setShowListPlat(false);
           setEditPlatTarget(null);
+          await loadAll();
+        }}
+      />
+
+      <ListLookingForModal
+        open={showListLF}
+        defaultContact={defaultContact}
+        editing={editLFTarget}
+        onClose={() => { setShowListLF(false); setEditLFTarget(null); }}
+        onSubmit={async (payload) => {
+          const { error } = editLFTarget
+            ? await supabase.from('looking_for_listings').update(payload).eq('id', editLFTarget.id)
+            : await supabase.from('looking_for_listings').insert({ user_id: user.id, discord_id: sellerDiscordId, ...payload });
+          if (error) return alert(error.message);
+          setShowListLF(false);
+          setEditLFTarget(null);
+          await loadAll();
+        }}
+      />
+
+      <ListServiceModal
+        open={showListService}
+        defaultContact={defaultContact}
+        editing={editServiceTarget}
+        onClose={() => { setShowListService(false); setEditServiceTarget(null); }}
+        onSubmit={async (payload) => {
+          const { error } = editServiceTarget
+            ? await supabase.from('service_listings').update(payload).eq('id', editServiceTarget.id)
+            : await supabase.from('service_listings').insert({ user_id: user.id, discord_id: sellerDiscordId, ...payload });
+          if (error) return alert(error.message);
+          setShowListService(false);
+          setEditServiceTarget(null);
           await loadAll();
         }}
       />

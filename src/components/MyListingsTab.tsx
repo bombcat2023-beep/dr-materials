@@ -9,12 +9,17 @@ import {
   CheckCircle2,
   Trash2,
   Plus,
+  Search,
+  Wrench,
 } from 'lucide-react';
 import {
   MaterialStat,
   MaterialListing,
   CharacterListing,
   PlatListing,
+  MaterialBuyOrder,
+  LookingForListing,
+  ServiceListing,
   fmtNum,
   fmtUsd,
 } from '@/types/market';
@@ -25,6 +30,21 @@ type Props = {
   listings: MaterialListing[];
   characters: CharacterListing[];
   plats: PlatListing[];
+  buyOrders: MaterialBuyOrder[];
+  onPostBuyOrder: () => void;
+  onEditBuyOrder: (order: MaterialBuyOrder) => void;
+  onMarkBuyOrderPurchased: (order: MaterialBuyOrder) => void;
+  onDeleteBuyOrder: (order: MaterialBuyOrder) => void;
+  lookingFor: LookingForListing[];
+  services: ServiceListing[];
+  onPostLookingFor: () => void;
+  onEditLookingFor: (item: LookingForListing) => void;
+  onMarkLookingForFulfilled: (item: LookingForListing) => void;
+  onDeleteLookingFor: (item: LookingForListing) => void;
+  onPostService: () => void;
+  onEditService: (s: ServiceListing) => void;
+  onToggleService: (s: ServiceListing) => void;
+  onDeleteService: (s: ServiceListing) => void;
   onListMaterial: () => void;
   onEditMaterial: (listing: MaterialListing) => void;
   onMarkMaterialSold: (listing: MaterialListing) => void;
@@ -45,6 +65,21 @@ export function MyListingsTab({
   listings,
   characters,
   plats,
+  buyOrders,
+  onPostBuyOrder,
+  onEditBuyOrder,
+  onMarkBuyOrderPurchased,
+  onDeleteBuyOrder,
+  lookingFor,
+  services,
+  onPostLookingFor,
+  onEditLookingFor,
+  onMarkLookingForFulfilled,
+  onDeleteLookingFor,
+  onPostService,
+  onEditService,
+  onToggleService,
+  onDeleteService,
   onListMaterial,
   onEditMaterial,
   onMarkMaterialSold,
@@ -96,21 +131,62 @@ export function MyListingsTab({
     [plats, userId, statusFilter]
   );
 
+  const myBuyOrders = useMemo(
+    () =>
+      buyOrders.filter(
+        (o) =>
+          o.buyer_id === userId &&
+          (statusFilter === 'all' ||
+            (statusFilter === 'active' ? o.status === 'active' : o.status === 'fulfilled'))
+      ),
+    [buyOrders, userId, statusFilter]
+  );
+
+  const myLookingFor = useMemo(
+    () =>
+      lookingFor.filter(
+        (x) =>
+          x.user_id === userId &&
+          (statusFilter === 'all' ||
+            (statusFilter === 'active' ? x.status === 'active' : x.status === 'fulfilled'))
+      ),
+    [lookingFor, userId, statusFilter]
+  );
+
+  const myServices = useMemo(
+    () =>
+      services.filter(
+        (x) =>
+          x.user_id === userId &&
+          (statusFilter === 'all' ||
+            (statusFilter === 'active' ? x.status === 'active' : x.status === 'inactive'))
+      ),
+    [services, userId, statusFilter]
+  );
+
   const counts = useMemo(() => {
     const allM = listings.filter((l) => l.seller_id === userId);
     const allC = characters.filter((c) => c.seller_id === userId);
     const allP = plats.filter((p) => p.seller_id === userId);
+    const allL = lookingFor.filter((x) => x.user_id === userId);
+    const allB = buyOrders.filter((o) => o.buyer_id === userId);
+    const allS = services.filter((x) => x.user_id === userId);
     return {
       activeTotal:
         allM.filter((x) => x.status === 'active').length +
         allC.filter((x) => x.status === 'active').length +
-        allP.filter((x) => x.status === 'active').length,
+        allP.filter((x) => x.status === 'active').length +
+        allL.filter((x) => x.status === 'active').length +
+        allB.filter((x) => x.status === 'active').length +
+        allS.filter((x) => x.status === 'active').length,
       soldTotal:
         allM.filter((x) => x.status === 'sold').length +
         allC.filter((x) => x.status === 'sold').length +
-        allP.filter((x) => x.status === 'sold').length,
+        allP.filter((x) => x.status === 'sold').length +
+        allL.filter((x) => x.status === 'fulfilled').length +
+        allB.filter((x) => x.status === 'fulfilled').length,
     };
-  }, [listings, characters, plats, userId]);
+  }, [listings, characters, plats, buyOrders, lookingFor, services, userId]);
   return (
     <div className="space-y-6">
       {/* Header & Filter Bar */}
@@ -402,6 +478,253 @@ export function MyListingsTab({
                   <button
                     type="button"
                     onClick={() => onDeletePlat(p)}
+                    className="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 4. My Buy Orders */}
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+            <Package className="w-4 h-4" />
+            My Buy Orders ({myBuyOrders.length})
+          </h3>
+          <button
+            type="button"
+            onClick={onPostBuyOrder}
+            className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Buy Order
+          </button>
+        </div>
+
+        {myBuyOrders.length === 0 ? (
+          <p className="text-xs text-slate-400">No {statusFilter === 'all' ? '' : statusFilter === 'sold' ? 'fulfilled' : statusFilter} buy orders.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {myBuyOrders.map((o) => (
+              <div
+                key={o.id}
+                className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-between gap-2.5 text-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-100">
+                        {nameMap.get(o.material_id) || 'Material'}
+                        {o.variant ? ` (${o.variant})` : ''}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                          o.status === 'active'
+                            ? 'bg-emerald-500/20 text-emerald-400'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {o.status}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      Wanted: <strong className="text-slate-200">{o.quantity}</strong>
+                      {o.min_quality ? ` · min Q${o.min_quality}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="text-right font-mono text-xs text-amber-400">
+                    {o.max_kronars != null && <div>up to {fmtNum(o.max_kronars)} PK</div>}
+                    {o.max_usd != null && <div>up to {fmtUsd(o.max_usd)}</div>}
+                  </div>
+                </div>
+
+                {o.notes && <p className="text-xs text-slate-400 italic">{o.notes}</p>}
+
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-end gap-1.5">
+                  {o.status === 'active' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onEditBuyOrder(o)}
+                        className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onMarkBuyOrderPurchased(o)}
+                        className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-xs font-medium cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Mark Purchased
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteBuyOrder(o)}
+                    className="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 5. My Looking For posts */}
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+            <Search className="w-4 h-4" />
+            My Looking For ({myLookingFor.length})
+          </h3>
+          <button
+            type="button"
+            onClick={onPostLookingFor}
+            className="inline-flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Request
+          </button>
+        </div>
+
+        {myLookingFor.length === 0 ? (
+          <p className="text-xs text-slate-400">No {statusFilter === 'all' ? '' : statusFilter === 'sold' ? 'fulfilled' : statusFilter} requests.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {myLookingFor.map((x) => (
+              <div
+                key={x.id}
+                className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-between gap-2.5 text-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-100">{x.item_name}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                        x.status === 'active'
+                          ? 'bg-emerald-500/20 text-emerald-400'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {x.status}
+                    </span>
+                  </div>
+                  <div className="text-right font-mono text-xs text-amber-400">
+                    {x.offer_pk != null && <div>{fmtNum(x.offer_pk)} PK</div>}
+                    {x.offer_usd != null && <div>{fmtUsd(x.offer_usd)}</div>}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-end gap-1.5">
+                  {x.status === 'active' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onEditLookingFor(x)}
+                        className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onMarkLookingForFulfilled(x)}
+                        className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-xs font-medium cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Mark Fulfilled
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteLookingFor(x)}
+                    className="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 6. My Services */}
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+            <Wrench className="w-4 h-4" />
+            My Services ({myServices.length})
+          </h3>
+          <button
+            type="button"
+            onClick={onPostService}
+            className="inline-flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Service
+          </button>
+        </div>
+
+        {myServices.length === 0 ? (
+          <p className="text-xs text-slate-400">No {statusFilter === 'all' ? '' : statusFilter === 'sold' ? 'paused' : statusFilter} service listings.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {myServices.map((s) => (
+              <div
+                key={s.id}
+                className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-between gap-2.5 text-sm"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-100">{s.provider_name}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                        s.status === 'active'
+                          ? 'bg-emerald-500/20 text-emerald-400'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {s.status === 'active' ? 'active' : 'paused'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400">{s.disciplines.join(', ')}</div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onEditService(s)}
+                    className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleService(s)}
+                    className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2 py-1 rounded text-xs font-medium cursor-pointer"
+                  >
+                    {s.status === 'active' ? 'Pause' : 'Resume'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteService(s)}
                     className="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 px-2 py-1 rounded text-xs font-medium cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

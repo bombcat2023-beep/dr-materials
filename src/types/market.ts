@@ -102,10 +102,58 @@ export type PlatListing = {
   created_at: string;
 };
 
+export type LookingForListing = {
+  id: string;
+  user_id: string;
+  item_name: string;
+  is_crafted: boolean;
+  has_materials: boolean | null;
+  materials_needed: string | null;
+  offer_pk: number | null;
+  offer_usd: number | null;
+  notes: string | null;
+  seller_contact: string;
+  discord_handle: string | null;
+  discord_id: string | null;
+  status: 'active' | 'fulfilled';
+  created_at: string;
+  fulfilled_at: string | null;
+};
+
+export type ServiceListing = {
+  id: string;
+  user_id: string;
+  provider_name: string;
+  disciplines: string[];
+  terms: string | null;
+  description: string;
+  contact_method: string;
+  discord_handle: string | null;
+  discord_id: string | null;
+  status: 'active' | 'inactive';
+  created_at: string;
+};
+
+export const CRAFT_DISCIPLINES = [
+  'Blacksmithing',
+  'Weaponsmithing',
+  'Armorsmithing',
+  'Tailoring',
+  'Leatherworking',
+  'Carving',
+  'Bowyering / Fletching',
+  'Remedies',
+  'Enchanting',
+  'Forging',
+  'Engineering',
+  'Shaping',
+  'Other',
+];
+
 export const SUBTYPE_OPTIONS: Record<string, string[]> = {
   Cloth: ['Fine', 'Thin', 'Average', 'Thick', 'Heavy'],
   Stone: ['Pebble', 'Stone', 'Small Rock', 'Large Rock', 'Boulder'],
-  Wood: ['Stick', 'Branch', 'Limb', 'Log', 'Thick Log'],
+  Wood: ['Stick', 'Branch', 'Limb', 'Log', 'Thick Log', 'Lumber'],
 };
 
 export const fmtNum = (n: number | null) =>

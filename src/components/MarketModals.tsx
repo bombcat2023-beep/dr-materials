@@ -55,6 +55,7 @@ export function ListMaterialModal({
     'Metal',
     'Leather',
     'Cloth',
+    'Fibers',
     'Bone',
   ];
 
@@ -497,6 +498,7 @@ export function ListBuyOrderModal({
     'Metal',
     'Leather',
     'Cloth',
+    'Fibers',
     'Bone',
   ];
 

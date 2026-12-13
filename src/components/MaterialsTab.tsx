@@ -44,6 +44,7 @@ const MATERIAL_CATEGORY_ORDER = [
   'Metal',
   'Leather',
   'Cloth',
+  'Fibers',
   'Bone',
 ];
 

@@ -27,6 +27,7 @@ export function PriceIndexTab({ stats, listings }: Props) {
     'Metal',
     'Leather',
     'Cloth',
+    'Fibers',
     'Bone',
   ];
 
@@ -130,13 +131,13 @@ export function PriceIndexTab({ stats, listings }: Props) {
               <div>
                 <div className="text-xs text-slate-400">Avg Listed / Vol</div>
                 <div className="font-mono font-bold text-amber-400">
-                  {fmtNum(selected.avg_listed_kronars)} PK Â· {fmtUsd(selected.avg_listed_usd)}
+                  {fmtNum(selected.avg_listed_kronars)} PK · {fmtUsd(selected.avg_listed_usd)}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-slate-400">Avg Sold / Vol</div>
                 <div className="font-mono font-bold text-emerald-400">
-                  {fmtNum(selected.avg_sold_kronars)} PK Â· {fmtUsd(selected.avg_sold_usd)}
+                  {fmtNum(selected.avg_sold_kronars)} PK · {fmtUsd(selected.avg_sold_usd)}
                 </div>
               </div>
             </div>
